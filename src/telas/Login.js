@@ -1,32 +1,15 @@
 // Entrar ou criar conta, no mesmo padrão do listas, do fatura e do questoes (é a mesma conta).
 // A senha vai para a contas-api por HTTPS e só ela confere o hash; o aparelho recebe o token.
-// O login é opcional: "Continuar sem conta" volta para a lista e o progresso fica no aparelho.
+// O login é opcional: "Continuar sem conta" volta para a aula e o progresso fica no aparelho.
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import BotaoIcone from "../componentes/BotaoIcone";
 import Campo from "../componentes/Campo";
 import Icone from "../componentes/Icone";
-import { Mensagem } from "../componentes/basicos";
+import { BotaoPilula, Mensagem } from "../componentes/basicos";
 import { iniciarSessao } from "../estado/sessao";
 import { useEstilos } from "../estilos";
 import { cadastrar, entrar } from "../servicos/api";
-
-function BotaoPilula({ tipo = "principal", titulo, aoTocar, desativado }) {
-  const { e } = useEstilos();
-  const caixa = tipo === "principal" ? e.botaoPilulaPrincipal : tipo === "secundario" ? e.botaoPilulaSecundario : null;
-  const texto = tipo === "principal" ? e.botaoPilulaTextoPrincipal : tipo === "texto" ? e.botaoPilulaTextoLink : null;
-  return (
-    <Pressable
-      onPress={aoTocar}
-      disabled={desativado}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!desativado }}
-      style={({ pressed }) => [e.botaoPilula, caixa, pressed && e.pressionado, desativado && e.desativado]}
-    >
-      <Text style={[e.botaoPilulaTexto, texto]}>{titulo}</Text>
-    </Pressable>
-  );
-}
 
 export default function Login({ aoVoltar, aoEntrar }) {
   const { cores, e } = useEstilos();

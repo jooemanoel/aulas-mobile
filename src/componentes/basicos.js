@@ -2,7 +2,6 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useEstilos } from "../estilos";
-import BotaoIcone from "./BotaoIcone";
 
 export function Botao({ titulo, onPress, secundario, desativado, estilo, rotuloAcessivel, compacto }) {
   const { e } = useEstilos();
@@ -21,6 +20,24 @@ export function Botao({ titulo, onPress, secundario, desativado, estilo, rotuloA
       ]}
     >
       <Text style={secundario ? e.botaoSecundarioTexto : e.botaoTexto}>{titulo}</Text>
+    </Pressable>
+  );
+}
+
+/** Botão arredondado (login e janela da conta). tipo: "principal", "secundario" ou "texto". */
+export function BotaoPilula({ tipo = "principal", titulo, aoTocar, desativado, estilo }) {
+  const { e } = useEstilos();
+  const caixa = tipo === "principal" ? e.botaoPilulaPrincipal : tipo === "secundario" ? e.botaoPilulaSecundario : null;
+  const texto = tipo === "principal" ? e.botaoPilulaTextoPrincipal : tipo === "texto" ? e.botaoPilulaTextoLink : null;
+  return (
+    <Pressable
+      onPress={aoTocar}
+      disabled={desativado}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!desativado }}
+      style={({ pressed }) => [e.botaoPilula, caixa, pressed && e.pressionado, desativado && e.desativado, estilo]}
+    >
+      <Text style={[e.botaoPilulaTexto, texto]}>{titulo}</Text>
     </Pressable>
   );
 }
@@ -59,22 +76,6 @@ export function Mensagem({ tipo = "erro", children }) {
   return (
     <View style={caixa} accessibilityLiveRegion="polite">
       <Text style={texto}>{children}</Text>
-    </View>
-  );
-}
-
-/** Barra superior (padrão do listas, do fatura e do questoes) com "voltar" e ações à direita. */
-export function Barra({ titulo, aoVoltar, children }) {
-  const { e, cores } = useEstilos();
-  return (
-    <View style={[e.barra, !aoVoltar && { paddingLeft: 16 }]}>
-      {aoVoltar ? (
-        <BotaoIcone icone="voltar" rotulo="Voltar" aoTocar={aoVoltar} cor={cores.sobreBarra} fundo="transparent" fundoAtivo={cores.botaoBarraAtivo} />
-      ) : null}
-      <Text style={e.barraTitulo} numberOfLines={1} accessibilityRole="header">
-        {titulo}
-      </Text>
-      {children}
     </View>
   );
 }

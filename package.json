@@ -1,6 +1,6 @@
 {
   "name": "aulas-mobile",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "main": "index.js",
   "private": true,
   "description": "Aulas: aulas de estudo em áudio e texto, por concurso, com progresso sincronizado pela conta única. O conteúdo vem do repositório aulas-conteudo (GitHub Pages e releases), com leitura em voz do aparelho como reserva (React Native/Expo)",
@@ -20,6 +20,7 @@
     "expo-file-system": "~58.0.14",
     "expo-intent-launcher": "~58.0.3",
     "expo-keep-awake": "~58.0.4",
+    "expo-navigation-bar": "~58.0.4",
     "expo-speech": "~58.0.4",
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",

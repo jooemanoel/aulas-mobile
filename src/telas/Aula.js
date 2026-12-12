@@ -1,10 +1,12 @@
 // Tela de uma aula: player do MP3 (se baixado) ou leitura com a voz do aparelho, e o texto.
 // Aulas só em texto formatado (aula.md, sem áudio) têm a tela AulaTexto.
 // No fim das duas, o botão da próxima aula da lista.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// destino ({ bloco }): trecho escolhido na busca; a tela mostra o texto, rola até ele e o destaca.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import Resumo from "../componentes/Resumo";
 import { BarraPosicao, Botao, Mensagem, Opcoes, Progresso } from "../componentes/basicos";
+import { usePreferencias } from "../estado/preferencias";
 import { useEstilos } from "../estilos";
 import { formatarBytes, formatarTempo, paragrafos as dividir, rotuloItem } from "../nucleo/formatos.js";
 import { soTexto } from "../nucleo/conteudo.js";
@@ -16,8 +18,65 @@ export default function Aula(props) {
   return soTexto(props.aula) ? <AulaTexto {...props} /> : <AulaComAudio {...props} />;
 }
 
-function AulaTexto({ aula, grupos, p, aoConcluida, proxima, aoProxima }) {
+/**
+ * Rolagem até o trecho escolhido na busca. O bloco é medido em relação ao conteúdo, quando aparece
+ * na tela e de novo se algo acima dele muda de altura (o player carregando), até a pessoa rolar.
+ * O aviso de layout chega antes de o Android montar o texto, e a rolagem pararia no fim do
+ * conteúdo antigo: por isso ela é repetida nos instantes seguintes.
+ */
+const REPETIR_EM = [0, 100, 400, 1000]; // ms
+
+function useTrecho(destino, alturaAcima) {
+  const rolagem = useRef(null);
+  const conteudo = useRef(null);
+  const bloco = useRef(null);
+  const rolouEm = useRef(null); // destino em que a pessoa já rolou por conta própria
+  const atual = useRef(destino);
+  const esperas = useRef([]);
+  const rolar = useCallback(() => {
+    if (!atual.current || rolouEm.current === atual.current || !bloco.current || !conteudo.current) return;
+    bloco.current.measureLayout(
+      conteudo.current,
+      (x, y) => rolagem.current?.scrollTo({ y: Math.max(0, y - 12), animated: false }),
+      () => {},
+    );
+  }, []);
+  const ir = useCallback(() => {
+    esperas.current.forEach(clearTimeout);
+    esperas.current = atual.current ? REPETIR_EM.map((ms) => setTimeout(rolar, ms)) : [];
+  }, [rolar]);
+  useEffect(() => () => esperas.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    atual.current = destino;
+    ir();
+  }, [destino, alturaAcima, ir]);
+  const alvo = useMemo(() => ({ ref: bloco, onLayout: ir }), [ir]);
+  const aoArrastar = useCallback(() => {
+    rolouEm.current = atual.current;
+  }, []);
+  return { rolagem, conteudo, alvo, aoArrastar };
+}
+
+/** Disciplina, rótulo, título e situação, iguais nos dois tipos de aula. */
+function Cabecalho({ aula, disciplina, concluida }) {
   const { e, cores } = useEstilos();
+  return (
+    <>
+      <Text style={e.textoSuave}>{disciplina}</Text>
+      <Text style={e.titulo} accessibilityRole="header">
+        {rotuloItem(aula)} · {aula.titulo}
+      </Text>
+      {concluida ? <Text style={[e.textoSuave, { color: cores.certo, fontWeight: "700" }]}>✓ Concluída</Text> : null}
+    </>
+  );
+}
+
+function AulaTexto({ aula, disciplina, topo, p, aoConcluida, proxima, aoProxima, destino, pedidoTopo }) {
+  const { e } = useEstilos();
+  const { rolagem, conteudo, alvo, aoArrastar } = useTrecho(destino);
+  useEffect(() => {
+    if (pedidoTopo) rolagem.current?.scrollTo({ y: 0, animated: true });
+  }, [pedidoTopo, rolagem]);
   const [texto, setTexto] = useState(null);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
@@ -34,12 +93,10 @@ function AulaTexto({ aula, grupos, p, aoConcluida, proxima, aoProxima }) {
     <Botao secundario compacto titulo={p?.concluida ? "Marcar como não concluída" : "Marcar como concluída"} onPress={() => aoConcluida(!p?.concluida)} />
   );
   return (
-    <ScrollView contentContainerStyle={e.pagina}>
-      <Text style={[e.textoSuave, { fontWeight: "700" }]}>
-        {rotuloItem(aula)} · {grupos[aula.secao] ?? ""}
-      </Text>
-      <Text style={e.titulo}>{aula.titulo}</Text>
-      {p?.concluida ? <Text style={[e.textoSuave, { color: cores.certo, fontWeight: "700" }]}>✓ Concluída</Text> : null}
+    <ScrollView ref={rolagem} contentContainerStyle={e.pagina} onScrollBeginDrag={aoArrastar}>
+      <View ref={conteudo} collapsable={false}>
+      {topo}
+      <Cabecalho aula={aula} disciplina={disciplina} concluida={p?.concluida} />
       <View style={[e.linha, { marginTop: 12 }]}>{botaoConcluida}</View>
       {erro ? (
         <View style={{ marginTop: 12, gap: 8 }}>
@@ -53,17 +110,18 @@ function AulaTexto({ aula, grupos, p, aoConcluida, proxima, aoProxima }) {
         <ActivityIndicator style={{ marginTop: 18 }} />
       ) : (
         <>
-          <Resumo markdown={texto} />
+          <Resumo markdown={texto} destaque={destino?.bloco} alvo={alvo} />
           <View style={[e.linha, { marginTop: 24 }]}>{botaoConcluida}</View>
         </>
       )}
       <ProximaAula aula={proxima} aoTocar={aoProxima} />
+      </View>
     </ScrollView>
   );
 }
 
-function AulaComAudio({ aula, grupos, situacao, p, reprodutor, downloads, aoConcluida, aoExcluirAudio, proxima, aoProxima, aoPlayerVisivel, pedidoTopo }) {
-  const { e, cores } = useEstilos();
+function AulaComAudio({ aula, disciplina, topo, destino, situacao, p, reprodutor, downloads, aoConcluida, aoExcluirAudio, proxima, aoProxima, aoPlayerVisivel, pedidoTopo }) {
+  const { e } = useEstilos();
   const [texto, setTexto] = useState(null);
   const [erroTexto, setErroTexto] = useState(null);
   const [mostrarTexto, setMostrarTexto] = useState(false);
@@ -73,10 +131,17 @@ function AulaComAudio({ aula, grupos, situacao, p, reprodutor, downloads, aoConc
   const [erroResumo, setErroResumo] = useState(null);
   const [formatadoTexto, setFormatadoTexto] = useState(null);
   const [erroFormatado, setErroFormatado] = useState(null);
+  // Trecho escolhido na busca: abre o texto (que continua podendo ser ocultado).
+  const [destinoVisto, setDestinoVisto] = useState(null);
+  if (destino !== destinoVisto) {
+    setDestinoVisto(destino);
+    if (destino) setMostrarTexto(true);
+  }
   const temAudio = situacao === "baixada" || situacao === "desatualizada";
   const modoVoz = !temAudio && (usarVoz || !aula.mp3);
   // Com aula.md, "Mostrar texto" mostra o texto formatado; a voz do aparelho continua lendo o roteiro.
-  const formatado = !!aula.urlTexto && !modoVoz;
+  // A busca aponta para o texto formatado: nesse caso ele aparece também durante a leitura em voz.
+  const formatado = !!aula.urlTexto && (!modoVoz || !!destino);
   const precisaTexto = modoVoz || (mostrarTexto && !formatado);
   const precisaFormatado = mostrarTexto && formatado;
   const pars = useMemo(() => (texto ? dividir(texto) : []), [texto]);
@@ -132,19 +197,19 @@ function AulaComAudio({ aula, grupos, situacao, p, reprodutor, downloads, aoConc
   const indiceVoz = modoVoz && ativa ? reprodutor.voz.indice : null;
 
   // Na leitura em voz, mantém o parágrafo atual visível.
-  const rolagem = useRef(null);
+  const [fimPlayer, setFimPlayer] = useState(null);
+  const { rolagem, conteudo, alvo, aoArrastar } = useTrecho(destino, fimPlayer);
   const yTexto = useRef(0);
   const yParagrafos = useRef({});
   useEffect(() => {
     const y = yParagrafos.current[indiceVoz];
     if (indiceVoz == null || y == null || !reprodutor.voz.falando) return;
     rolagem.current?.scrollTo({ y: Math.max(0, yTexto.current + y - 160), animated: true });
-  }, [indiceVoz, reprodutor.voz.falando]);
+  }, [indiceVoz, reprodutor.voz.falando, rolagem]);
 
   // Avisa o App se o player desta aula está visível. Quando não está (rolou o texto
   // ou outra aula está tocando), o App mostra o mini player no rodapé.
   const [rolado, setRolado] = useState(0);
-  const [fimPlayer, setFimPlayer] = useState(null);
   // Logo ao abrir, a aula ainda não virou a ativa nem o player foi medido: conta como
   // visível se ela vai assumir o player, para o mini player não piscar no rodapé.
   const [vaiAtivar] = useState(!outraTocando);
@@ -155,18 +220,22 @@ function AulaComAudio({ aula, grupos, situacao, p, reprodutor, downloads, aoConc
   // Tocar no mini player desta aula volta ao topo, onde estão os controles completos.
   useEffect(() => {
     if (pedidoTopo) rolagem.current?.scrollTo({ y: 0, animated: true });
-  }, [pedidoTopo]);
+  }, [pedidoTopo, rolagem]);
 
   const fracaoDownload = downloads.fracoes[aula.id];
   const naFila = downloads.fila.includes(aula.id);
 
   return (
-    <ScrollView ref={rolagem} contentContainerStyle={e.pagina} scrollEventThrottle={100} onScroll={(ev) => setRolado(ev.nativeEvent.contentOffset.y)}>
-      <Text style={[e.textoSuave, { fontWeight: "700" }]}>
-        {rotuloItem(aula)} · {grupos[aula.secao] ?? ""}
-      </Text>
-      <Text style={e.titulo}>{aula.titulo}</Text>
-      {p?.concluida ? <Text style={[e.textoSuave, { color: cores.certo, fontWeight: "700" }]}>✓ Concluída</Text> : null}
+    <ScrollView
+      ref={rolagem}
+      contentContainerStyle={e.pagina}
+      scrollEventThrottle={100}
+      onScroll={(ev) => setRolado(ev.nativeEvent.contentOffset.y)}
+      onScrollBeginDrag={aoArrastar}
+    >
+      <View ref={conteudo} collapsable={false}>
+      {topo}
+      <Cabecalho aula={aula} disciplina={disciplina} concluida={p?.concluida} />
 
       <View onLayout={(ev) => setFimPlayer(ev.nativeEvent.layout.y + ev.nativeEvent.layout.height)}>
       {temAudio ? (
@@ -241,15 +310,16 @@ function AulaComAudio({ aula, grupos, situacao, p, reprodutor, downloads, aoConc
 
       {precisaFormatado && erroFormatado ? <Mensagem>{erroFormatado}</Mensagem> : null}
       {precisaFormatado && !formatadoTexto && !erroFormatado ? <ActivityIndicator style={{ marginTop: 18 }} /> : null}
-      {precisaFormatado && formatadoTexto ? <Resumo markdown={formatadoTexto} /> : null}
+      {precisaFormatado && formatadoTexto ? <Resumo markdown={formatadoTexto} destaque={destino?.bloco} alvo={alvo} /> : null}
 
       {erroTexto && precisaTexto ? <Mensagem>{erroTexto}</Mensagem> : null}
       {precisaTexto && texto ? (
         <View onLayout={(ev) => (yTexto.current = ev.nativeEvent.layout.y)}>
-          <Texto pars={pars} atual={indiceVoz} aoTocar={modoVoz ? reprodutor.irParaParagrafo : null} posicoes={yParagrafos} />
+          <Texto pars={pars} atual={indiceVoz} aoTocar={modoVoz ? reprodutor.irParaParagrafo : null} posicoes={yParagrafos} destaque={aula.urlTexto ? null : destino?.bloco} alvo={alvo} />
         </View>
       ) : null}
       <ProximaAula aula={proxima} aoTocar={aoProxima} />
+      </View>
     </ScrollView>
   );
 }
@@ -390,22 +460,41 @@ function Controles({ aoVoltar, rotuloVoltar, aoAlternar, tocando, aoAvancar, rot
   );
 }
 
-function Texto({ pars, atual, aoTocar, posicoes }) {
+/** Roteiro em parágrafos. Memorizado: a tela redesenha a cada meio segundo com o áudio tocando. */
+const Texto = memo(function Texto({ pars, atual, aoTocar, posicoes, destaque, alvo }) {
   const { e, cores } = useEstilos();
+  const { tamanhoFonte } = usePreferencias();
   return (
     <View style={{ marginTop: 18, gap: 4 }}>
       {aoTocar ? <Text style={[e.textoSuave, { marginBottom: 6 }]}>Toque num parágrafo para ler a partir dele.</Text> : null}
-      {pars.map((par, i) => (
-        <Pressable
-          key={i}
-          disabled={!aoTocar}
-          onPress={() => aoTocar?.(i)}
-          onLayout={(ev) => (posicoes.current[i] = ev.nativeEvent.layout.y)}
-          style={{ borderRadius: 6, padding: 6, backgroundColor: i === atual ? cores.avisoFundo : "transparent" }}
-        >
-          <Text style={[e.texto, { fontSize: 17, lineHeight: 26 }]}>{par}</Text>
-        </Pressable>
-      ))}
+      {pars.map((par, i) => {
+        const marcado = destaque === String(i);
+        return (
+          <Pressable
+            key={i}
+            ref={marcado ? alvo.ref : undefined}
+            disabled={!aoTocar}
+            onPress={() => aoTocar?.(i)}
+            onLayout={(ev) => {
+              posicoes.current[i] = ev.nativeEvent.layout.y;
+              if (marcado) alvo.onLayout();
+            }}
+            style={{ borderRadius: 6, padding: 6, marginHorizontal: -6, backgroundColor: i === atual ? cores.avisoFundo : marcado ? cores.realce : "transparent" }}
+          >
+            <Text
+              style={{
+                color: marcado && i !== atual ? cores.sobreRealce : cores.texto,
+                fontSize: tamanhoFonte,
+                lineHeight: Math.round(tamanhoFonte * 1.53),
+                // Linhas em maiúsculas são os títulos dos blocos do roteiro.
+                fontWeight: /\p{Lu}/u.test(par) && par === par.toUpperCase() ? "700" : "400",
+              }}
+            >
+              {par}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
-}
+});

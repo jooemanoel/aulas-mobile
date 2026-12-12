@@ -1,20 +1,22 @@
 {
-  "versao": "2026-12-02T23:55:11.429Z",
+  "versao": "2026-12-12T12:36:46.369Z",
   "concursos": [
     {
       "id": "cgu-2026",
       "nome": "CGU 2026 · AFFC Tecnologia",
+      "sigla": "CGU",
       "orgao": "Controladoria-Geral da União (CGU)",
       "edital": "Edital nº 1 – CGU – AFFC, de 8 de outubro de 2026",
       "cargo": "Cargo 4: Auditor Federal de Finanças e Controle (AFFC) – Especialidade: Tecnologia",
       "banca": "Cebraspe",
       "catalogo": "concursos/cgu-2026/catalogo.json",
-      "versao": "2026-12-02T23:55:11.429Z",
-      "totalAulas": 70
+      "versao": "2026-12-11T11:08:24.579Z",
+      "totalAulas": 83
     },
     {
       "id": "ms-pss-2026-analista",
       "nome": "MS PSS 2026 · Analista",
+      "sigla": "MS PSS",
       "orgao": "Ministério da Saúde (SAA/MS)",
       "edital": "Edital nº 1, de 11 de novembro de 2026 – Processo Seletivo Simplificado – PSS – SAA/MS (DOU de 12/11/2026)",
       "cargo": "403 – Analista de Requisitos Processuais, Normativos, Econômicos, Financeiros e Políticas de Saúde (conteúdo comum aos cargos 401 a 405)",

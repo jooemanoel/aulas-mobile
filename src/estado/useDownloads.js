@@ -1,5 +1,6 @@
 // Downloads dos MP3 da release: um por vez, em fila. Cada um pode ser cancelado.
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { rotuloItem } from "../nucleo/formatos.js";
 import { baixarAudio } from "../servicos/armazenamento";
 
 export function useDownloads({ aoConcluir }) {
@@ -42,7 +43,7 @@ export function useDownloads({ aoConcluir }) {
         callbacks.current.aoConcluir?.(aula);
       } catch (e) {
         if (!abort.signal.aborted) {
-          setErro(`Falha ao baixar ${aula.item} ${aula.titulo}: ${e?.message || e}. Verifique a internet e tente de novo.`);
+          setErro(`Falha ao baixar ${rotuloItem(aula)} · ${aula.titulo}: ${e?.message || e}. Verifique a internet e tente de novo.`);
           // Erro de rede: para a fila inteira em vez de falhar aula por aula.
           filaRef.current = [id];
         }

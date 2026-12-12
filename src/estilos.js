@@ -1,6 +1,6 @@
-// Cores e estilos do app. O tema (claro/escuro) segue o do sistema.
-import { useMemo } from "react";
-import { Platform, StyleSheet, useColorScheme } from "react-native";
+// Cores e estilos do app. O tema segue o do sistema até ser escolhido na barra (ver estado/preferencias.js).
+import { Platform, StyleSheet } from "react-native";
+import { usePreferencias } from "./estado/preferencias";
 
 export const CORES = {
   claro: {
@@ -22,7 +22,12 @@ export const CORES = {
     superficie2: "#e9edf6",
     barra: "#2f5bd3",
     sobreBarra: "#ffffff",
+    botaoBarra: "rgba(255,255,255,0.14)",
     botaoBarraAtivo: "rgba(255,255,255,0.26)",
+    realce: "#dbe4ff", // item atual das janelas e trecho aberto pela busca
+    sobreRealce: "#0b1a45",
+    marca: "#ffe27a", // termo encontrado
+    sobreMarca: "#1d1b00",
   },
   escuro: {
     escuro: true,
@@ -42,18 +47,23 @@ export const CORES = {
     superficie2: "#262a33",
     barra: "#1d2129",
     sobreBarra: "#d8e2ff",
+    botaoBarra: "rgba(255,255,255,0.07)",
     botaoBarraAtivo: "rgba(255,255,255,0.16)",
+    realce: "#2b3c78",
+    sobreRealce: "#dfe6ff",
+    marca: "#8a6d00",
+    sobreMarca: "#fff8de",
   },
 };
+
+export const ALTURA_BARRA = 56;
+export const ALTURA_RODAPE = 64;
 
 export const FONTE_CODIGO = Platform.select({ ios: "Menlo", default: "monospace" });
 
 export function useEstilos() {
-  const tema = useColorScheme() === "dark" ? "escuro" : "claro";
-  return useMemo(() => {
-    const cores = CORES[tema];
-    return { cores, e: criarEstilos(cores) };
-  }, [tema]);
+  const { tema } = usePreferencias();
+  return ESTILOS[tema];
 }
 
 function criarEstilos(c) {
@@ -61,9 +71,7 @@ function criarEstilos(c) {
   return StyleSheet.create({
     app: { flex: 1, backgroundColor: c.fundo },
     pagina: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 48, width: "100%", maxWidth: 760, alignSelf: "center" },
-    barra: { flexDirection: "row", alignItems: "center", gap: 4, height: 56, paddingLeft: 8, paddingRight: 8, backgroundColor: c.barra, elevation: 4, zIndex: 10 },
     barraTitulo: { flex: 1, minWidth: 0, color: c.sobreBarra, fontSize: 19, fontWeight: "600", letterSpacing: 0.3 },
-    chipOffline: { marginLeft: 4, paddingVertical: 2, paddingHorizontal: 10, borderRadius: 999, overflow: "hidden", backgroundColor: c.botaoBarraAtivo, color: c.sobreBarra, fontSize: 12, fontWeight: "600", letterSpacing: 0.5, textTransform: "uppercase" },
     titulo: { color: c.texto, fontSize: 22, fontWeight: "700", marginBottom: 6 },
     subtitulo: { color: c.texto, fontSize: 17, fontWeight: "700", marginTop: 18, marginBottom: 8 },
     texto: { color: c.texto, fontSize: 16, lineHeight: 24 },
@@ -112,3 +120,8 @@ function criarEstilos(c) {
     desativado: { opacity: 0.38 },
   });
 }
+
+const ESTILOS = {
+  claro: { cores: CORES.claro, e: criarEstilos(CORES.claro) },
+  escuro: { cores: CORES.escuro, e: criarEstilos(CORES.escuro) },
+};

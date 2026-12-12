@@ -30,6 +30,7 @@ function lerEnviadoEm(usuarioId) {
  */
 export function useSincronia({ usuario, progresso, transformar, aoAviso }) {
   const [sincronizacao, setSincronizacao] = useState({ estado: "ocioso", mensagem: null });
+  const [tentou, setTentou] = useState(null); // conta cuja primeira sincronização já terminou (bem ou mal)
   const ref = useRef({});
   useEffect(() => {
     ref.current = { usuario, progresso, aoAviso };
@@ -76,6 +77,7 @@ export function useSincronia({ usuario, progresso, transformar, aoAviso }) {
       }
     } finally {
       rodando.current = false;
+      setTentou(u.id);
     }
   }, [transformar, enviadoEm]);
 
@@ -105,5 +107,5 @@ export function useSincronia({ usuario, progresso, transformar, aoAviso }) {
   useEffect(() => () => clearTimeout(temporizador.current), []);
 
   // Sem conta não há sincronização (o estado de uma conta anterior não vale mais).
-  return { sincronizacao: usuarioId ? sincronizacao : { estado: "ocioso", mensagem: null }, sincronizar };
+  return { sincronizacao: usuarioId ? sincronizacao : { estado: "ocioso", mensagem: null }, sincronizar, jaTentou: !usuarioId || tentou === usuarioId };
 }

@@ -4,7 +4,12 @@ App Android/iOS (React Native + Expo SDK 58) para estudar **aulas por concurso**
 Até a versão 1.0.2 se chamava Audioaulas (`com.jooemanoel.audioaulas`); a partir da 1.1.0 o pacote é `com.jooemanoel.aulas` e instala como app novo.
 O conteúdo fica no repositório [aulas-conteudo](https://github.com/jooemanoel/aulas-conteudo): roteiros, resumos e catálogos no GitHub Pages, áudios numa release por concurso. O APK é leve: o app baixa cada áudio quando você pedir, para ouvir **offline**.
 
-- **Vários concursos**: na primeira vez (se houver mais de um) o app pergunta qual; dá para trocar pela lista. O concurso escolhido é sincronizado com a conta.
+- Visual no modelo do app da Bíblia, o mesmo do [aulas-web](https://github.com/jooemanoel/aulas-web): a barra de cima escolhe **curso**,
+  **disciplina** e **aula**, e a de baixo tem tamanho do texto, tema, busca e aula anterior/próxima. O app abre direto na última aula do curso.
+- **Vários cursos**: "curso" é o que os dados chamam de concurso (há também cursos gerais e escolares). Na primeira vez (se houver mais de um) o app pergunta qual; a escolha é sincronizada com a conta.
+- **Busca** nas aulas do curso aberto: ignora acentos e maiúsculas, e acha números nas duas formas ("lei 8.112" acha "Lei oito mil cento e doze").
+  Na primeira busca baixa os textos do curso (cerca de 1 MB na CGU); depois funciona sem internet. Não inclui os resumos.
+- O ícone à direita da barra de cima abre a conta: entrar e sair, sincronização, baixar ou apagar os áudios do curso, atualizar a lista e versão do app.
 
 - Player com tela de bloqueio, áudio em segundo plano, ±15/30 s, barra de posição e velocidade de 0,8x a 2x.
 - Continua de onde parou em cada aula; marca aulas concluídas.
@@ -38,7 +43,7 @@ progresso e os áudios já baixados são convertidos para o formato novo (`src/i
 ## Versão nova do app
 
 Ao abrir e ao voltar para o app (no máximo uma vez por hora), o app consulta a release marcada como
-*Latest* neste repositório. Se a versão dela for maior que a do `app.json`, aparece no topo da lista um
+*Latest* neste repositório. Se a versão dela for maior que a do `app.json`, aparece no topo da aula um
 cartão com o botão **Atualizar agora**: o app baixa o APK sozinho (sem passar pelo navegador, cujo
 download às vezes trava em 100%) e abre o instalador do Android. Na primeira vez, o Android pede para
 permitir que o Aulas instale apps (permissão `REQUEST_INSTALL_PACKAGES`). Se o download falhar,
@@ -54,12 +59,16 @@ O progresso fica sempre no aparelho (`progresso.json`), e o app funciona offline
 ao abrir o app, ao entrar na conta, ao sair do app e, com ele aberto, no máximo uma vez por minuto.
 Cada aula guarda a data da última mudança, e a mescla fica com a mais recente (`src/nucleo/sincronia.js`).
 Ao entrar, o progresso feito sem conta neste aparelho vai para a conta; sair não apaga nada.
-Sem internet, a barra mostra **Offline** e o envio fica para depois.
+Sem internet, o ícone da conta mostra um ponto amarelo e o envio fica para depois.
+Abrir uma aula sem tocar não grava a posição: assim, abrir o app não passa por cima do que veio de outro aparelho.
 
 ## Estrutura
 
 ```
-App.js                       concurso → lista ↔ aula, mini player, atualização do catálogo
+App.js                       curso, disciplina e aula atuais, janelas, "voltar", atualização do catálogo
+src/componentes/             barras, janelas (listas, busca e conta), mini player, texto formatado
+src/estado/preferencias.js   tema e tamanho do texto (preferencias.json)
+src/estado/busca.js          baixa e indexa os textos do curso para a busca
 src/estado/useReprodutor.js  player do MP3 (expo-audio) e leitura em voz (expo-speech); salva a posição
 src/estado/useDownloads.js   fila de downloads com progresso e cancelamento
 src/estado/useProgresso.js   progresso por aula, última aula, concurso e velocidade (progresso.json)
@@ -71,11 +80,13 @@ src/telas/Login.js           entrar ou criar conta (opcional)
 src/servicos/armazenamento.js arquivos no aparelho: concursos, catálogos, textos, áudios; migração da 1.2
 src/nucleo/conteudo.js       endereços do aulas-conteudo e preparo do catálogo, testado em test/
 src/nucleo/formatos.js       funções puras (tempo, MB, parágrafos, agrupamento), testadas em test/
-src/telas/Concursos.js       escolha do concurso
-src/telas/Lista.js           aulas por seção do edital, downloads, "Continuar"
+src/nucleo/navegacao.js      curso → disciplina → aula, rótulos e aula inicial, testado em test/
+src/nucleo/busca.js          busca textual (com numeros.js, os números por extenso), testada em test/
 src/telas/Aula.js            player, velocidade, texto, concluída, excluir áudio
 scripts/conteudo.js          copia do aulas-conteudo o que vai embutido no app
 ```
+
+`src/nucleo/` é compartilhado com o aulas-web: ao mudar um arquivo, copie para o outro projeto.
 
 ## Desenvolvimento
 

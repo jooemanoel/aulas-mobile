@@ -23,10 +23,18 @@ export function catalogoValido(c) {
 /** Catálogo publicado → catálogo usado no app (ids com o concurso e endereços prontos). */
 export function prepararCatalogo(c) {
   const concurso = c.concurso;
+  // Numeração simples (cursos sem edital): "Aula 1", "Aula 2"... em cada disciplina.
+  const porSecao = {};
+  const rotulo = (a) => {
+    if (c.numeracao !== "simples" || a.tipo) return {};
+    porSecao[a.secao] = (porSecao[a.secao] ?? 0) + 1;
+    return { rotulo: `Aula ${porSecao[a.secao]}` };
+  };
   return {
     ...c,
     aulas: c.aulas.map((a) => ({
       ...a,
+      ...rotulo(a),
       id: `${concurso}/${a.id}`,
       idLocal: a.id,
       concurso,

@@ -2,11 +2,15 @@
 //  - "audio": toca o MP3 baixado (expo-audio), com tela de bloqueio e segundo plano.
 //  - "voz": lê o texto parágrafo a parágrafo com a voz do aparelho (expo-speech),
 //    para aulas que ainda não têm MP3 ou que não foram baixadas.
+// O app abre já na última aula, com o áudio carregado: enquanto ninguém toca nem mexe na barra
+// ("mexeu"), nada é gravado. Senão, só abrir o app gravaria a posição deste aparelho por cima da
+// que veio de outro.
 import { requestNotificationPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as Speech from "expo-speech";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { rotuloItem } from "../nucleo/formatos.js";
 import { uriAudio } from "../servicos/armazenamento";
 
 const SALVAR_A_CADA = 5; // segundos de áudio
@@ -18,6 +22,8 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
   const [atual, setAtual] = useState(null); // { aula, modo }
   const [voz, setVoz] = useState({ paragrafos: [], indice: 0, falando: false });
 
+  const [iniciada, setIniciada] = useState(null); // id da aula que já tocou desde que foi aberta
+
   const velocidade = progresso.velocidade || 1;
   // Valores mais recentes, para ler dentro de callbacks e eventos nativos.
   const ref = useRef({});
@@ -27,6 +33,7 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
   const falarRef = useRef(null);
   const buscaPendente = useRef(null);
   const ultimaGravacao = useRef(0);
+  const mexeu = useRef(false); // tocou ou mudou a posição desde que a aula foi aberta
   const fichaVoz = useRef(0); // invalida callbacks de falas interrompidas
   const pediuNotificacao = useRef(false);
 
@@ -38,7 +45,7 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
 
   const salvarPosicao = useCallback(() => {
     const { atual: a, status: s } = ref.current;
-    if (a?.modo !== "audio" || !s.isLoaded || buscaPendente.current != null) return;
+    if (a?.modo !== "audio" || !mexeu.current || !s.isLoaded || buscaPendente.current != null) return;
     atualizarAula(a.aula.id, { modo: "audio", posicao: s.currentTime, total: s.duration || undefined });
     ultimaGravacao.current = s.currentTime;
   }, [atualizarAula]);
@@ -63,17 +70,17 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
       const p = ref.current.progresso.aulas[aula.id];
       buscaPendente.current = p && !p.concluida ? p.posicao || 0 : 0;
       ultimaGravacao.current = buscaPendente.current;
+      mexeu.current = false;
       player.replace({ uri: uriAudio(aula) });
       player.setActiveForLockScreen(
         true,
-        { title: `${aula.item} ${aula.titulo}${aula.parte ? ` (parte ${aula.parte})` : ""}`, artist: "Aulas" },
+        { title: `${rotuloItem(aula)} · ${aula.titulo}`, artist: "Aulas" },
         { showSeekBackward: true, showSeekForward: true },
       );
       setAtual({ aula, modo: "audio" });
-      atualizarGeral({ ultima: aula.id });
       if (tocar) player.play();
     },
-    [player, pararVoz, salvarPosicao, atualizarGeral],
+    [player, pararVoz, salvarPosicao],
   );
 
   // Depois de carregar: vai para a posição salva e aplica a velocidade.
@@ -84,6 +91,26 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
     player.setPlaybackRate(ref.current.velocidade);
     if (alvo > 1) player.seekTo(alvo).catch(() => {});
   }, [status.isLoaded, player]);
+
+  // Começou a tocar (pelo app, pela tela de bloqueio ou pelo fone): a aula vira "a última".
+  const idAtual = atual?.aula.id ?? null;
+  const soando = atual?.modo === "voz" ? voz.falando : status.playing;
+  if (soando && idAtual && iniciada !== idAtual) setIniciada(idAtual);
+  useEffect(() => {
+    if (!soando || !idAtual) return;
+    mexeu.current = true;
+    atualizarGeral({ ultima: idAtual });
+  }, [soando, idAtual, atualizarGeral]);
+
+  // Posição mais recente vinda de outro aparelho, com a aula aberta e ainda não tocada aqui.
+  const salva = atual?.modo === "audio" ? progresso.aulas[idAtual] : null;
+  const posicaoSalva = salva && !salva.concluida ? (salva.posicao ?? null) : null;
+  useEffect(() => {
+    if (mexeu.current || posicaoSalva == null || Math.abs(posicaoSalva - ultimaGravacao.current) < 1) return;
+    ultimaGravacao.current = posicaoSalva;
+    if (ref.current.status.isLoaded && buscaPendente.current == null) player.seekTo(posicaoSalva).catch(() => {});
+    else buscaPendente.current = posicaoSalva;
+  }, [posicaoSalva, player]);
 
   // Grava a posição a cada alguns segundos tocando, ao pausar e ao terminar.
   useEffect(() => {
@@ -127,6 +154,7 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
     (segundos) => {
       const s = ref.current.status;
       if (!s.isLoaded) return;
+      mexeu.current = true;
       player.seekTo(Math.min(Math.max(0, s.currentTime + segundos), Math.max(0, (s.duration || 0) - 1))).catch(() => {});
     },
     [player],
@@ -136,6 +164,7 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
     (fracao) => {
       const s = ref.current.status;
       if (!s.isLoaded || !s.duration) return;
+      mexeu.current = true;
       player.seekTo(fracao * s.duration).catch(() => {});
     },
     [player],
@@ -149,6 +178,7 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
     player.clearLockScreenControls();
     player.replace(null);
     setAtual(null);
+    setIniciada(null);
   }, [player, pararVoz, salvarPosicao]);
 
   // ---------- Velocidade (vale para os dois modos) ----------
@@ -206,9 +236,8 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
       const indice = p && !p.concluida ? Math.min(p.paragrafo || 0, paragrafos.length - 1) : 0;
       setVoz({ paragrafos, indice, falando: false });
       setAtual({ aula, modo: "voz" });
-      atualizarGeral({ ultima: aula.id });
     },
-    [player, pararVoz, salvarPosicao, atualizarGeral],
+    [player, pararVoz, salvarPosicao],
   );
 
   const alternarVoz = useCallback(() => {
@@ -247,6 +276,8 @@ export function useReprodutor({ progresso, atualizarAula, atualizarGeral }) {
 
   return {
     atual,
+    /** A aula aberta no player já tocou (ou foi lida) desde que foi aberta. */
+    iniciada: iniciada != null && iniciada === idAtual,
     status,
     velocidade,
     voz,
